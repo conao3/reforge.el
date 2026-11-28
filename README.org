@@ -1,9 +1,9 @@
 #+title: reforge.el
 #+author: Naoya Yamashita
 
-#+html: <p align="center"><img src="docs/assets/banner.png" alt="reforge.el: Manage GitHub repos, issues and pull requests from Emacs with Magit" width="880"></p>
+#+html: <p align="center"><img src="docs/assets/banner.png" alt="reforge.el: Early stub of a Magit-based GitHub interface for Emacs" width="880"></p>
 
-#+html: <p align="center"><strong>Manage GitHub repos, issues and pull requests from Emacs with Magit</strong></p>
+#+html: <p align="center"><strong>Early stub of a Magit-based GitHub interface for Emacs</strong></p>
 
 #+html: <p align="center"><a href="https://github.com/conao3/reforge.el/actions/workflows/test.yml"><img src="https://github.com/conao3/reforge.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/reforge.el"><img src="https://img.shields.io/static/v1?label=elispore&amp;message=reforge.el&amp;color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/reforge.el" alt="License"></a> <a href="reforge.el"><img src="https://img.shields.io/badge/Emacs-28.1%2B-7F5AB6" alt="Emacs 28.1+"></a> <a href="https://github.com/conao3/reforge.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/reforge.el?style=flat" alt="GitHub stars"></a></p>
 
