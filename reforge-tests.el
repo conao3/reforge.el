@@ -28,6 +28,31 @@
 (require 'cort)
 (require 'reforge)
 
+(reforge-init)
+
+(cort-deftest reforge-init/magit-mode-map
+  '((:equal 'reforge-dispatch
+            (lookup-key magit-mode-map (kbd "\\")))))
+
+(cort-deftest reforge-init/magit-dispatch
+  '((:equal 'reforge-dispatch
+            (plist-get (cdr (transient-get-suffix 'magit-dispatch "\\")) :command))
+    (:equal 'magit-worktree
+            (plist-get (cdr (transient-get-suffix 'magit-dispatch "Z")) :command))))
+
+(cort-deftest reforge-init/twice
+  '((:equal (copy-tree (get 'magit-dispatch 'transient--layout) t)
+            (progn
+              (reforge-init)
+              (get 'magit-dispatch 'transient--layout)))))
+
+(cort-deftest reforge-dispatch/suffix
+  '((:equal 'reforge-forge-dispatch
+            (plist-get (cdr (transient-get-suffix 'reforge-dispatch "\\")) :command))))
+
+(cort-deftest reforge-forge-dispatch/suffix
+  '((:equal 'reforge-forge-github-list-repositories
+            (plist-get (cdr (transient-get-suffix 'reforge-forge-dispatch "h r")) :command))))
 
 ;; (provide 'reforge-tests)
 

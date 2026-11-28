@@ -49,8 +49,8 @@
   "Initialize reforge."
   (interactive)
   (define-key magit-mode-map (kbd "\\") 'reforge-dispatch)
-  (transient-append-suffix 'magit-dispatch "%"
-    '("\\" "ReForge" reforge-dispatch ?\\)))
+  (transient-append-suffix 'magit-dispatch 'magit-worktree
+    '("\\" "ReForge" reforge-dispatch)))
 
 (provide 'reforge)
 ;;; reforge.el ends here
