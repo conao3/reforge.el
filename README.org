@@ -59,6 +59,14 @@ Initialize reforge to add keybindings to Magit:
 
 Once initialized, press =\= in any Magit buffer to access the reforge dispatch menu.
 
+[[file:images/dispatch.png]]
+
+Press =\= again to open the Forge menu.
+
+[[file:images/forge.png]]
+
+The screenshots use a demo repository with made-up data and the =modus-operandi= theme.
+
 * Configuration
 
 reforge.el works out of the box with sensible defaults. Customize the =reforge= group for available options:
