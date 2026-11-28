@@ -7,29 +7,27 @@
 
 #+html: <p align="center"><a href="https://github.com/conao3/reforge.el/actions/workflows/test.yml"><img src="https://github.com/conao3/reforge.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/reforge.el"><img src="https://img.shields.io/static/v1?label=elispore&amp;message=reforge.el&amp;color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/reforge.el" alt="License"></a> <a href="reforge.el"><img src="https://img.shields.io/badge/Emacs-28.1%2B-7F5AB6" alt="Emacs 28.1+"></a> <a href="https://github.com/conao3/reforge.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/reforge.el?style=flat" alt="GitHub stars"></a></p>
 
-#+html: <p align="center"><a href="#installation">Installation</a> | <a href="#quick-start">Quick Start</a> | <a href="#configuration">Configuration</a> | <a href="#license">License</a></p>
+#+html: <p align="center"><a href="#installation">Installation</a> | <a href="#quick-start">Quick Start</a> | <a href="#license">License</a></p>
 
 #+html: <h1>reforge.el</h1>
 
-A modern GitHub collaboration interface for Emacs, built on top of Magit.
+An early stub of a GitHub interface for Emacs, built on top of Magit.
 
 * Overview
 
-reforge.el provides seamless integration between Emacs and GitHub, allowing you to manage repositories, issues, and pull requests directly from your editor. It extends Magit with a dedicated transient interface for GitHub operations.
+reforge.el adds a transient menu to Magit. The menu leads to one command, =reforge-forge-github-list-repositories=, which displays a =*Reforge - GitHub*= buffer that contains only its own name. Commands that fetch data from GitHub are yet to be implemented.
 
 * Features
 
-- Transient-based UI integrated with Magit
-- GitHub repository browsing and management
-- Async operations using promises for smooth performance
-- Database-backed with closql for efficient data handling
+- =reforge-init= binds =\= in Magit buffers and adds a =ReForge= entry to =magit-dispatch=
+- =reforge-dispatch= and =reforge-forge-dispatch= transient menus
 
 * Requirements
 
 - Emacs 28.1 or later
-- Magit 4.5.0 or later
+- Magit 4.7.1 or later
 - promise.el 1.1 or later
-- closql 2.2.0 or later
+- closql 2.4.2 or later
 
 * Installation
 
@@ -57,13 +55,13 @@ Clone this repository and add it to your load-path:
 
 * Quick Start
 
-Initialize reforge to add keybindings to Magit:
+Initialize reforge to add its menu to Magit:
 
 #+begin_src emacs-lisp
 (reforge-init)
 #+end_src
 
-Once initialized, press =\= in any Magit buffer to access the reforge dispatch menu.
+Once initialized, press =\= in any Magit buffer to access the reforge dispatch menu. The menu is also available as =ReForge= in =magit-dispatch= (press =?= in a Magit buffer).
 
 [[file:images/dispatch.png]]
 
@@ -72,14 +70,6 @@ Press =\= again to open the Forge menu.
 [[file:images/forge.png]]
 
 The screenshots use a demo repository with made-up data and the =modus-operandi= theme.
-
-* Configuration
-
-reforge.el works out of the box with sensible defaults. Customize the =reforge= group for available options:
-
-#+begin_src emacs-lisp
-M-x customize-group RET reforge RET
-#+end_src
 
 * Contributing
 
