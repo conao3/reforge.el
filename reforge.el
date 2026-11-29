@@ -1,4 +1,4 @@
-;;; reforge.el --- Yet another forge; collaborate on GitHub using Magit  -*- lexical-binding: t; -*-
+;;; reforge.el --- Early stub of a Magit-based GitHub interface  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2020  Naoya Yamashita
 
@@ -23,7 +23,12 @@
 
 ;;; Commentary:
 
-;; Yet another forge; collaborate on GitHub using Magit.
+;; Early stub of a GitHub interface built on top of Magit.
+
+;; `reforge-init' adds a transient menu to Magit.  The menu leads to one
+;; command, `reforge-forge-github-list-repositories', which displays a
+;; buffer that contains only its own name.  Commands that fetch data
+;; from GitHub are yet to be implemented.
 
 
 ;;; Code:
@@ -34,7 +39,7 @@
 (require 'reforge-forge)
 
 (defgroup reforge nil
-  "Yet another forge; collaborate on GitHub using Magit."
+  "Early stub of a Magit-based GitHub interface."
   :group 'convenience
   :link '(url-link :tag "Github" "https://github.com/conao3/reforge.el"))
 
