@@ -34,7 +34,7 @@
 
 (defclass reforge-repository (reforge-object)
   nil
-  "Class of repository"
+  "Class of repository."
   :abstract t)
 
 (provide 'reforge-core)
