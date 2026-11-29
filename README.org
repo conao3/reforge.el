@@ -31,25 +31,47 @@ reforge.el adds a transient menu to Magit. The menu leads to one command, =refor
 
 * Installation
 
-** Using leaf.el
+Install the dependencies from MELPA first:
 
 #+begin_src emacs-lisp
-(leaf reforge :ensure t)
+(require 'package)
+(add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
+(package-initialize)
+(package-refresh-contents)
+(dolist (package '(magit promise closql))
+  (package-install package))
+#+end_src
+
+** Using leaf.el
+
+On Emacs 29.1 or later:
+
+#+begin_src emacs-lisp
+(leaf reforge
+  :vc (:url "https://github.com/conao3/reforge.el"))
 #+end_src
 
 ** Using use-package
 
+On Emacs 30.1 or later:
+
 #+begin_src emacs-lisp
 (use-package reforge
-  :ensure t)
+  :vc (:url "https://github.com/conao3/reforge.el" :rev :newest))
 #+end_src
 
 ** Manual Installation
 
-Clone this repository and add it to your load-path:
+On Emacs 28.1 or later, clone this repository:
+
+#+begin_src shell
+git clone https://github.com/conao3/reforge.el.git ~/reforge.el
+#+end_src
+
+Add it to your load-path:
 
 #+begin_src emacs-lisp
-(add-to-list 'load-path "/path/to/reforge.el")
+(add-to-list 'load-path "~/reforge.el")
 (require 'reforge)
 #+end_src
 
@@ -81,7 +103,7 @@ Install keg for testing:
 
 #+begin_src shell
 cd ~/
-git clone https://github.com/conao3/keg .keg
+git clone https://github.com/conao3/keg.el.git .keg
 export PATH="$HOME/.keg/bin:$PATH"
 #+end_src
 
