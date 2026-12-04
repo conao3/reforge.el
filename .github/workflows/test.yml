@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.allow_failure == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -31,10 +32,8 @@ jobs:
           git clone --depth 1 https://github.com/conao3/keg.el.git "$HOME/.keg"
           echo "$HOME/.keg/bin" >> "$GITHUB_PATH"
 
-      - name: Run tests
-        if: matrix.allow_failure != true
-        run: 'make test'
+      - name: Lint
+        run: make lint
 
-      - name: Run tests (allow failure)
-        if: matrix.allow_failure == true
-        run: 'make test || true'
+      - name: Run tests
+        run: make test
