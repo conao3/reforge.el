@@ -1,11 +1,11 @@
-;;; reforge.el --- Early stub of a Magit-based GitHub interface  -*- lexical-binding: t; -*-
+;;; reforge.el --- Browse GitHub repositories in Magit  -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2020  Naoya Yamashita
 
 ;; Author: Naoya Yamashita <conao3@gmail.com>
 ;; Version: 0.0.1
 ;; Keywords: convenience
-;; Package-Requires: ((emacs "28.1") (magit "4.7.1") (promise "1.1") (closql "2.4.2"))
+;; Package-Requires: ((emacs "28.1") (magit "4.7.1") (transient "0.13") (closql "2.4.2"))
 ;; URL: https://github.com/conao3/reforge.el
 
 ;; This program is free software: you can redistribute it and/or modify
@@ -23,23 +23,21 @@
 
 ;;; Commentary:
 
-;; Early stub of a GitHub interface built on top of Magit.
-
-;; `reforge-init' adds a transient menu to Magit.  The menu leads to one
-;; command, `reforge-forge-github-list-repositories', which displays a
-;; buffer that contains only its own name.  Commands that fetch data
-;; from GitHub are yet to be implemented.
+;; Browse GitHub repositories from Magit using GitHub CLI (gh).
+;; Run `reforge-init' to add the ReForge menu to Magit.  Select Forge
+;; and then Repositories to list the repositories you own on GitHub.
 
 
 ;;; Code:
 
 (require 'magit)
+(require 'transient)
 
 (require 'reforge-core)
 (require 'reforge-forge)
 
 (defgroup reforge nil
-  "Early stub of a Magit-based GitHub interface."
+  "Browse GitHub repositories in Magit."
   :group 'convenience
   :link '(url-link :tag "Github" "https://github.com/conao3/reforge.el"))
 

@@ -1,9 +1,9 @@
 #+title: reforge.el
 #+author: Naoya Yamashita
 
-#+html: <p align="center"><img src="docs/assets/banner.png" alt="reforge.el: Early stub of a Magit-based GitHub interface for Emacs" width="880"></p>
+#+html: <p align="center"><img src="docs/assets/banner.png" alt="reforge.el: Browse your GitHub repositories from Magit" width="880"></p>
 
-#+html: <p align="center"><strong>Early stub of a Magit-based GitHub interface for Emacs</strong></p>
+#+html: <p align="center"><strong>Browse your GitHub repositories from Magit</strong></p>
 
 #+html: <p align="center"><a href="https://github.com/conao3/reforge.el/actions/workflows/test.yml"><img src="https://github.com/conao3/reforge.el/actions/workflows/test.yml/badge.svg?branch=master" alt="CI"></a> <a href="https://elispore.conao3.com/?q=repo:conao3/reforge.el"><img src="https://img.shields.io/static/v1?label=elispore&amp;message=reforge.el&amp;color=c96442" alt="Elispore"></a> <a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/reforge.el" alt="License"></a> <a href="reforge.el"><img src="https://img.shields.io/badge/Emacs-28.1%2B-7F5AB6" alt="Emacs 28.1+"></a> <a href="https://github.com/conao3/reforge.el/stargazers"><img src="https://img.shields.io/github/stars/conao3/reforge.el?style=flat" alt="GitHub stars"></a></p>
 
@@ -11,22 +11,24 @@
 
 #+html: <h1>reforge.el</h1>
 
-An early stub of a GitHub interface for Emacs, built on top of Magit.
+Browse your GitHub repositories from Emacs using Magit.
 
 * Overview
 
-reforge.el adds a transient menu to Magit. The menu leads to one command, =reforge-forge-github-list-repositories=, which displays a =*Reforge - GitHub*= buffer that contains only its own name. Commands that fetch data from GitHub are yet to be implemented.
+reforge.el adds a transient menu to Magit for browsing repositories you own on GitHub. It uses the authenticated GitHub CLI to read repository metadata.
 
 * Features
 
 - =reforge-init= binds =\= in Magit buffers and adds a =ReForge= entry to =magit-dispatch=
-- =reforge-dispatch= and =reforge-forge-dispatch= transient menus
+- Sortable repository list with visibility, language, and description
+- Repository details with the GitHub URL, default branch, and stars
 
 * Requirements
 
 - Emacs 28.1 or later
 - Magit 4.7.1 or later
-- promise.el 1.1 or later
+- Transient 0.13 or later
+- GitHub CLI with =gh api --slurp= support, authenticated with =gh auth login=
 - closql 2.4.2 or later
 
 * Installation
@@ -38,7 +40,7 @@ Install the dependencies from MELPA first:
 (add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
 (package-initialize)
 (package-refresh-contents)
-(dolist (package '(magit promise closql))
+(dolist (package '(magit transient closql))
   (package-install package))
 #+end_src
 
@@ -91,6 +93,8 @@ Press =\= again to open the Forge menu.
 
 [[file:images/forge.png]]
 
+Press =h r= to list your repositories. Use =RET= on a row to view details, =g= in the list to refresh, and =q= to return to the previous view. You can also open the list directly with =M-x reforge-forge-github-list-repositories=.
+
 The screenshots use a demo repository with made-up data and the =modus-operandi= theme.
 
 * Contributing
@@ -110,6 +114,7 @@ export PATH="$HOME/.keg/bin:$PATH"
 ** Running Tests
 
 #+begin_src shell
+make lint
 make test
 #+end_src
 

@@ -25,6 +25,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'cort)
 (require 'reforge)
 
@@ -54,6 +55,98 @@
   '((:equal 'reforge-forge-github-list-repositories
             (plist-get (cdr (transient-get-suffix 'reforge-forge-dispatch "h r")) :command))))
 
-;; (provide 'reforge-tests)
+(defconst reforge-tests--repositories-json
+  (concat "[[{\"full_name\":\"demo/alpha\",\"private\":false,"
+          "\"language\":null,\"description\":\"First line\\nSecond line\","
+          "\"default_branch\":\"main\",\"stargazers_count\":0}],"
+          "[{\"full_name\":\"demo/beta\",\"private\":true}]]"))
+
+(defun reforge-tests--with-gh (json status function)
+  "Call FUNCTION with GitHub CLI returning JSON and STATUS."
+  (cl-letf (((symbol-function 'executable-find)
+             (lambda (name) (and (equal name "gh") "/fake/gh")))
+            ((symbol-function 'call-process)
+             (lambda (program infile destination display &rest args)
+               (unless (equal (list program infile (car destination) display args)
+                              '("/fake/gh" nil t nil
+                                ("api" "--hostname" "github.com"
+                                 "--paginate" "--slurp"
+                                 "user/repos?affiliation=owner&per_page=100")))
+                 (error "Unexpected GitHub CLI invocation"))
+               (insert json)
+               (with-temp-file (cadr destination)
+                 (insert "fixture stderr\n"))
+               status)))
+    (funcall function)))
+
+(defun reforge-tests--error (json status)
+  "Return the user-facing error for GitHub CLI JSON and STATUS."
+  (condition-case err
+      (reforge-tests--with-gh json status
+                              #'reforge-forge-github--fetch-repositories)
+    (user-error (cadr err))))
+
+(cort-deftest reforge-github/api
+  '((:equal '("demo/alpha" "demo/beta")
+            (mapcar (lambda (repo) (alist-get 'full_name repo))
+                    (reforge-tests--with-gh
+                     reforge-tests--repositories-json 0
+                     #'reforge-forge-github--fetch-repositories)))
+    (:equal nil
+            (reforge-tests--with-gh "[[]]" 0
+                                    #'reforge-forge-github--fetch-repositories))
+    (:equal "GitHub CLI failed: fixture stderr"
+            (reforge-tests--error "[]" 1))
+    (:equal "GitHub CLI returned invalid JSON"
+            (reforge-tests--error "not JSON" 0))
+    (:equal "GitHub CLI returned an invalid repository list"
+            (reforge-tests--error "[[{}]]" 0))
+    (:equal "Install GitHub CLI (gh) to list repositories"
+            (cl-letf (((symbol-function 'executable-find) #'ignore))
+              (condition-case err
+                  (reforge-forge-github--fetch-repositories)
+                (user-error (cadr err)))))))
+
+(defun reforge-tests--browse-repositories ()
+  "Exercise the repository list and detail commands with fixture data."
+  (save-window-excursion
+    (unwind-protect
+        (reforge-tests--with-gh
+         reforge-tests--repositories-json 0
+         (lambda ()
+           (reforge-forge-github-list-repositories)
+           (let ((list-buffer (current-buffer)))
+             (unless (and (derived-mode-p 'reforge-forge-github-list-mode)
+                          buffer-read-only
+                          (equal (tabulated-list-get-id) "demo/alpha")
+                          (string-match-p "First line Second line"
+                                          (buffer-string)))
+               (error "Repository list was not displayed"))
+             (call-interactively (lookup-key (current-local-map) (kbd "RET")))
+             (unless (and (derived-mode-p 'reforge-forge-github-detail-mode)
+                          buffer-read-only
+                          (not (buffer-modified-p))
+                          (string-match-p "Stars: +0" (buffer-string))
+                          (string-match-p "First line\nSecond line"
+                                          (buffer-string)))
+               (error "Repository details were not displayed"))
+             (quit-window)
+             (unless (eq list-buffer (current-buffer))
+               (error "Quitting details did not return to the list"))
+             (reforge-tests--with-gh "[[]]" 1
+                                     (lambda ()
+                                       (ignore-error user-error
+                                         (revert-buffer))))
+             (unless (equal (tabulated-list-get-id) "demo/alpha")
+               (error "Failed refresh discarded the previous list"))
+             (kill-buffer list-buffer)
+             (reforge-forge-github-list-repositories)
+             (list (buffer-live-p list-buffer) (tabulated-list-get-id)))))
+      (dolist (name '("*Reforge - GitHub*" "*Reforge - GitHub Repository*"))
+        (when (get-buffer name)
+          (kill-buffer name))))))
+
+(cort-deftest reforge-github/browse
+  '((:equal '(nil "demo/alpha") (reforge-tests--browse-repositories))))
 
 ;;; reforge-tests.el ends here
