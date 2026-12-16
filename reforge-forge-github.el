@@ -32,6 +32,47 @@
 (defvar-local reforge-forge-github--repositories nil
   "Repository records for the current list buffer.")
 
+(defvar-local reforge-forge-github--visibility 'all
+  "Visibility filter for the current list buffer.")
+
+(defvar-local reforge-forge-github--detail-repository nil
+  "Repository record for the current detail buffer.")
+
+(defun reforge-forge-github--text-field (field repo)
+  "Return FIELD of REPO if it is a string."
+  (let ((value (alist-get field repo)))
+    (and (stringp value) value)))
+
+(defun reforge-forge-github--valid-repository-p (repo)
+  "Return non-nil if REPO has a usable repository name."
+  (when (listp repo)
+    (let ((name (reforge-forge-github--text-field 'full_name repo)))
+      (and name
+           (not (string-blank-p name))
+           (not (string-match-p "[[:cntrl:]]" name))))))
+
+(defun reforge-forge-github--parse-repositories ()
+  "Read and validate all repository pages from the current buffer."
+  (goto-char (point-min))
+  (let ((pages
+         (condition-case nil
+             (prog1 (json-parse-buffer :object-type 'alist :null-object nil
+                                       :false-object nil)
+               (skip-chars-forward " \t\r\n")
+               (unless (eobp)
+                 (user-error "GitHub CLI returned invalid JSON")))
+           (json-error
+            (user-error "GitHub CLI returned invalid JSON")))))
+    (unless (and (vectorp pages)
+                 (cl-every
+                  (lambda (page)
+                    (and (vectorp page)
+                         (cl-every #'reforge-forge-github--valid-repository-p
+                                   page)))
+                  pages))
+      (user-error "GitHub CLI returned an invalid repository list"))
+    (cl-loop for page across pages append (append page nil))))
+
 (defun reforge-forge-github--fetch-repositories ()
   "Fetch repositories owned by the authenticated GitHub user."
   (let ((gh (executable-find "gh"))
@@ -55,81 +96,130 @@
                                 ""
                               (concat ": " (string-trim (buffer-string)))))))
           (delete-file stderr)))
-      (goto-char (point-min))
-      (let ((pages
-             (condition-case nil
-                 (json-parse-buffer :object-type 'alist :null-object nil
-                                    :false-object nil)
-               (json-error
-                (user-error "GitHub CLI returned invalid JSON")))))
-        (unless (and (vectorp pages)
-                     (cl-every
-                      (lambda (page)
-                        (and (vectorp page)
-                             (cl-every
-                              (lambda (repo)
-                                (and (listp repo)
-                                     (stringp (alist-get 'full_name repo))))
-                              page)))
-                      pages))
-          (user-error "GitHub CLI returned an invalid repository list"))
-        (cl-loop for page across pages append (append page nil))))))
+      (reforge-forge-github--parse-repositories))))
+
+(defun reforge-forge-github--visibility-label (repo)
+  "Return the visibility label for REPO."
+  (if (alist-get 'private repo) "Private" "Public"))
+
+(defun reforge-forge-github--list-entries (repositories)
+  "Build display rows for REPOSITORIES using the current visibility filter."
+  (cl-loop for repo in repositories
+           for name = (alist-get 'full_name repo)
+           for private = (alist-get 'private repo)
+           when (pcase reforge-forge-github--visibility
+                  ('private private)
+                  ('public (not private))
+                  (_ t))
+           collect
+           (list name
+                 (vector name
+                         (reforge-forge-github--visibility-label repo)
+                         (string-clean-whitespace
+                          (or (reforge-forge-github--text-field 'language repo)
+                              ""))
+                         (string-clean-whitespace
+                          (or (reforge-forge-github--text-field 'description
+                                                                repo)
+                              ""))))))
 
 (defun reforge-forge-github--refresh ()
   "Fetch new entries for the current repository list."
   (let ((repositories (reforge-forge-github--fetch-repositories)))
     (setq tabulated-list-entries
-          (mapcar (lambda (repo)
-                    (let ((name (alist-get 'full_name repo)))
-                      (list name
-                            (vector name
-                                    (if (alist-get 'private repo)
-                                        "Private" "Public")
-                                    (or (alist-get 'language repo) "")
-                                    (string-clean-whitespace
-                                     (or (alist-get 'description repo) ""))))))
-                  repositories)
+          (reforge-forge-github--list-entries repositories)
           reforge-forge-github--repositories repositories)))
+
+(defun reforge-forge-github-filter-visibility (visibility)
+  "Show repositories matching VISIBILITY, one of all, public, or private.
+This filters the current list without fetching it again."
+  (interactive
+   (list (intern (downcase
+                  (completing-read "Show repositories: "
+                                   '("All" "Public" "Private")
+                                   nil t nil nil "All")))))
+  (unless (derived-mode-p 'reforge-forge-github-list-mode)
+    (user-error "Open the repository list first"))
+  (unless (memq visibility '(all public private))
+    (user-error "Choose all, public, or private repositories"))
+  (setq reforge-forge-github--visibility visibility
+        mode-line-process (unless (eq visibility 'all)
+                            (format " [%s]" (capitalize (symbol-name visibility))))
+        tabulated-list-entries
+        (reforge-forge-github--list-entries reforge-forge-github--repositories))
+  (tabulated-list-print t)
+  (force-mode-line-update))
+
+(defun reforge-forge-github--repository-at-point ()
+  "Return the repository on the list row at point."
+  (let ((name (tabulated-list-get-id)))
+    (or (and name
+             (cl-find name reforge-forge-github--repositories
+                      :key (lambda (entry) (alist-get 'full_name entry))
+                      :test #'equal))
+        (user-error "No repository on this line"))))
+
+(defun reforge-forge-github-copy-url ()
+  "Copy the current repository's GitHub URL to the kill ring."
+  (interactive)
+  (let* ((repo (cond
+                ((derived-mode-p 'reforge-forge-github-list-mode)
+                 (reforge-forge-github--repository-at-point))
+                ((derived-mode-p 'reforge-forge-github-detail-mode)
+                 reforge-forge-github--detail-repository)
+                (t (user-error "Open the repository list or details first"))))
+         (url (reforge-forge-github--text-field 'html_url repo)))
+    (unless (and url
+                 (not (string-blank-p url))
+                 (not (string-match-p "[[:cntrl:]]" url)))
+      (user-error "This repository has no usable GitHub URL"))
+    (kill-new url)
+    (message "Copied GitHub repository URL")))
 
 (define-derived-mode reforge-forge-github-detail-mode special-mode
   "Reforge Repository"
-  "Major mode for viewing a GitHub repository's details."
+  "Major mode for viewing a GitHub repository's details.
+Use \\[reforge-forge-github-copy-url] to copy the repository URL."
   (visual-line-mode 1))
+
+(define-key reforge-forge-github-detail-mode-map (kbd "w")
+            #'reforge-forge-github-copy-url)
 
 (defun reforge-forge-github-show-repository ()
   "Show details for the repository at point."
   (interactive)
-  (let* ((name (tabulated-list-get-id))
-         (repo (cl-find name reforge-forge-github--repositories
-                        :key (lambda (entry) (alist-get 'full_name entry))
-                        :test #'equal)))
-    (unless repo
-      (user-error "No repository on this line"))
-    (let ((buffer (get-buffer-create "*Reforge - GitHub Repository*")))
-      (with-current-buffer buffer
-        (reforge-forge-github-detail-mode)
-        (let ((inhibit-read-only t))
-          (erase-buffer)
-          (insert (propertize name 'face 'bold) "\n\n")
-          (insert (format "Visibility:     %s\n"
-                          (if (alist-get 'private repo) "Private" "Public")))
-          (dolist (field '((html_url . "URL:            ")
-                           (default_branch . "Default branch: ")
-                           (language . "Language:       ")
-                           (stargazers_count . "Stars:          ")))
-            (let ((value (alist-get (car field) repo)))
-              (when value
-                (insert (cdr field) (format "%s\n" value)))))
-          (when-let* ((description (alist-get 'description repo)))
-            (insert "\n" description "\n")))
-        (goto-char (point-min))
-        (set-buffer-modified-p nil))
-      (pop-to-buffer-same-window buffer))))
+  (let* ((repo (reforge-forge-github--repository-at-point))
+         (name (alist-get 'full_name repo))
+         (buffer (get-buffer-create "*Reforge - GitHub Repository*")))
+    (with-current-buffer buffer
+      (reforge-forge-github-detail-mode)
+      (setq reforge-forge-github--detail-repository repo)
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert (propertize name 'face 'bold) "\n\n")
+        (insert "Visibility:     " (reforge-forge-github--visibility-label repo)
+                "\n")
+        (dolist (field '((html_url . "URL:            ")
+                         (default_branch . "Default branch: ")
+                         (language . "Language:       ")))
+          (when-let* ((value (reforge-forge-github--text-field (car field) repo)))
+            (insert (cdr field) value "\n")))
+        (let ((stars (alist-get 'stargazers_count repo)))
+          (when (natnump stars)
+            (insert (format "Stars:          %d\n" stars))))
+        (when-let* ((description (reforge-forge-github--text-field 'description
+                                                                   repo)))
+          (insert "\n" description "\n")))
+      (goto-char (point-min))
+      (set-buffer-modified-p nil))
+    (pop-to-buffer-same-window buffer)))
 
 (define-derived-mode reforge-forge-github-list-mode tabulated-list-mode
   "Reforge Repositories"
   "Major mode for browsing GitHub repositories.
-Use \[reforge-forge-github-show-repository] to view details."
+Use \\[reforge-forge-github-show-repository] to view details,
+\\[reforge-forge-github-filter-visibility] to filter by visibility,
+or \\[reforge-forge-github-copy-url] to copy a repository URL."
   (setq tabulated-list-format
         [("Repository" 32 t) ("Visibility" 10 t) ("Language" 14 t)
          ("Description" 0 nil)])
@@ -139,6 +229,10 @@ Use \[reforge-forge-github-show-repository] to view details."
 
 (define-key reforge-forge-github-list-mode-map (kbd "RET")
             #'reforge-forge-github-show-repository)
+(define-key reforge-forge-github-list-mode-map (kbd "v")
+            #'reforge-forge-github-filter-visibility)
+(define-key reforge-forge-github-list-mode-map (kbd "w")
+            #'reforge-forge-github-copy-url)
 
 (defun reforge-forge-github-buffer ()
   "Return the live buffer for the GitHub repository list."

@@ -21,7 +21,9 @@ reforge.el adds a transient menu to Magit for browsing repositories you own on G
 
 - =reforge-init= binds =\= in Magit buffers and adds a =ReForge= entry to =magit-dispatch=
 - Sortable repository list with visibility, language, and description
+- Visibility filter for public or private repositories
 - Repository details with the GitHub URL, default branch, and stars
+- Copy a repository URL from the list or the detail view
 
 * Requirements
 
@@ -93,7 +95,12 @@ Press =\= again to open the Forge menu.
 
 [[file:images/forge.png]]
 
-Press =h r= to list your repositories. Use =RET= on a row to view details, =g= in the list to refresh, and =q= to return to the previous view. You can also open the list directly with =M-x reforge-forge-github-list-repositories=.
+Press =h r= to list your repositories. You can also open the list directly with =M-x reforge-forge-github-list-repositories=.
+
+- =RET= opens the selected repository’s details.
+- =v= filters the list to public or private repositories without another request. Select =All= to clear the filter. The active filter appears in the mode line and stays in effect when you refresh.
+- =w= copies the repository URL in either view.
+- =g= refreshes the list; =q= returns to the previous view.
 
 The screenshots use a demo repository with made-up data and the =modus-operandi= theme.
 

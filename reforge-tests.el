@@ -58,8 +58,11 @@
 (defconst reforge-tests--repositories-json
   (concat "[[{\"full_name\":\"demo/alpha\",\"private\":false,"
           "\"language\":null,\"description\":\"First line\\nSecond line\","
+          "\"html_url\":\"https://github.com/demo/alpha\","
           "\"default_branch\":\"main\",\"stargazers_count\":0}],"
-          "[{\"full_name\":\"demo/beta\",\"private\":true}]]"))
+          "[{\"full_name\":\"demo/beta\",\"private\":true,"
+          "\"language\":23,\"description\":[\"not a description\"],"
+          "\"default_branch\":true,\"stargazers_count\":\"3\"}]]"))
 
 (defun reforge-tests--with-gh (json status function)
   "Call FUNCTION with GitHub CLI returning JSON and STATUS."
@@ -97,10 +100,22 @@
                                     #'reforge-forge-github--fetch-repositories))
     (:equal "GitHub CLI failed: fixture stderr"
             (reforge-tests--error "[]" 1))
+    (:equal nil
+            (reforge-tests--with-gh "[[]] \t\r\n" 0
+                                    #'reforge-forge-github--fetch-repositories))
     (:equal "GitHub CLI returned invalid JSON"
             (reforge-tests--error "not JSON" 0))
+    (:equal "GitHub CLI returned invalid JSON"
+            (reforge-tests--error "[[]] []" 0))
+    (:equal "GitHub CLI returned invalid JSON"
+            (reforge-tests--error "" 0))
     (:equal "GitHub CLI returned an invalid repository list"
             (reforge-tests--error "[[{}]]" 0))
+    (:equal "GitHub CLI returned an invalid repository list"
+            (reforge-tests--error "[[{\"full_name\":\" \\t \"}]]" 0))
+    (:equal "GitHub CLI returned an invalid repository list"
+            (reforge-tests--error "[[{\"full_name\":\"demo/alpha\\nextra\"}]]"
+                                  0))
     (:equal "Install GitHub CLI (gh) to list repositories"
             (cl-letf (((symbol-function 'executable-find) #'ignore))
               (condition-case err
@@ -115,13 +130,20 @@
          reforge-tests--repositories-json 0
          (lambda ()
            (reforge-forge-github-list-repositories)
-           (let ((list-buffer (current-buffer)))
+           (let ((list-buffer (current-buffer))
+                 (kill-ring nil)
+                 (interprogram-cut-function nil)
+                 (interprogram-paste-function nil))
              (unless (and (derived-mode-p 'reforge-forge-github-list-mode)
                           buffer-read-only
                           (equal (tabulated-list-get-id) "demo/alpha")
                           (string-match-p "First line Second line"
                                           (buffer-string)))
                (error "Repository list was not displayed"))
+             (call-interactively (lookup-key (current-local-map) (kbd "w")))
+             (unless (equal (car kill-ring) "https://github.com/demo/alpha")
+               (error "The list did not copy the selected repository URL"))
+             (setq kill-ring nil)
              (call-interactively (lookup-key (current-local-map) (kbd "RET")))
              (unless (and (derived-mode-p 'reforge-forge-github-detail-mode)
                           buffer-read-only
@@ -130,9 +152,28 @@
                           (string-match-p "First line\nSecond line"
                                           (buffer-string)))
                (error "Repository details were not displayed"))
+             (call-interactively (lookup-key (current-local-map) (kbd "w")))
+             (unless (equal (car kill-ring) "https://github.com/demo/alpha")
+               (error "The detail view did not copy the repository URL"))
              (quit-window)
              (unless (eq list-buffer (current-buffer))
                (error "Quitting details did not return to the list"))
+             (forward-line 1)
+             (unless (equal (tabulated-list-get-entry)
+                            ["demo/beta" "Private" "" ""])
+               (error "Non-string list metadata was not ignored"))
+             (call-interactively (lookup-key (current-local-map) (kbd "RET")))
+             (unless (equal (buffer-string) "demo/beta\n\nVisibility:     Private\n")
+               (error "Non-string detail metadata was not ignored"))
+             (unless
+                 (equal (condition-case err
+                            (call-interactively
+                             (lookup-key (current-local-map) (kbd "w")))
+                          (user-error (cadr err)))
+                        "This repository has no usable GitHub URL")
+               (error "Missing URL was not reported"))
+             (quit-window)
+             (goto-char (point-min))
              (reforge-tests--with-gh "[[]]" 1
                                      (lambda ()
                                        (ignore-error user-error
@@ -148,5 +189,43 @@
 
 (cort-deftest reforge-github/browse
   '((:equal '(nil "demo/alpha") (reforge-tests--browse-repositories))))
+
+(defun reforge-tests--filter-repositories ()
+  "Exercise the filter command and refresh with fixture data."
+  (save-window-excursion
+    (unwind-protect
+        (progn
+          (reforge-tests--with-gh reforge-tests--repositories-json 0
+                                  #'reforge-forge-github-list-repositories)
+          (cl-letf (((symbol-function 'reforge-forge-github--fetch-repositories)
+                     (lambda () (error "Filtering tried to fetch repositories")))
+                    ((symbol-function 'completing-read)
+                     (lambda (_prompt collection &rest _args)
+                       (unless (equal collection '("All" "Public" "Private"))
+                         (error "Unexpected visibility choices"))
+                       "Private")))
+            (call-interactively (lookup-key (current-local-map) (kbd "v"))))
+          (unless (and (equal (mapcar #'car tabulated-list-entries) '("demo/beta"))
+                       (equal mode-line-process " [Private]"))
+            (error "The private filter did not update the list and mode line"))
+          (reforge-tests--with-gh
+           (concat "[[{\"full_name\":\"demo/charlie\",\"private\":true},"
+                   "{\"full_name\":\"demo/delta\",\"private\":false}]]")
+           0 #'revert-buffer)
+          (unless (equal (tabulated-list-get-id) "demo/charlie")
+            (error "Refreshing did not preserve the visibility filter"))
+          (reforge-forge-github-filter-visibility 'public)
+          (unless (equal (mapcar #'car tabulated-list-entries) '("demo/delta"))
+            (error "The public filter did not update the list"))
+          (reforge-forge-github-filter-visibility 'all)
+          (list (mapcar #'car tabulated-list-entries)
+                (tabulated-list-get-id)
+                mode-line-process))
+      (when-let* ((buffer (get-buffer "*Reforge - GitHub*")))
+        (kill-buffer buffer)))))
+
+(cort-deftest reforge-github/filter
+  '((:equal '(("demo/charlie" "demo/delta") "demo/delta" nil)
+            (reforge-tests--filter-repositories))))
 
 ;;; reforge-tests.el ends here
