@@ -140,7 +140,7 @@ This filters the current list without fetching it again."
                                    nil t nil nil "All")))))
   (unless (derived-mode-p 'reforge-forge-github-list-mode)
     (user-error "Open the repository list first"))
-  (unless (memq visibility '(all public private))
+  (unless (memq visibility '(public private all))
     (user-error "Choose all, public, or private repositories"))
   (setq reforge-forge-github--visibility visibility
         mode-line-process (unless (eq visibility 'all)
