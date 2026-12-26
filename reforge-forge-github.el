@@ -44,19 +44,20 @@
     (and (stringp value) value)))
 
 (defun reforge-forge-github--valid-repository-p (repo)
-  "Return non-nil if REPO has a usable repository name."
+  "Return non-nil if REPO has a usable name and a boolean visibility flag."
   (when (listp repo)
     (let ((name (reforge-forge-github--text-field 'full_name repo)))
       (and name
            (not (string-blank-p name))
-           (not (string-match-p "[[:cntrl:]]" name))))))
+           (not (string-match-p "[[:cntrl:]]" name))
+           (booleanp (alist-get 'private repo :null))))))
 
 (defun reforge-forge-github--parse-repositories ()
   "Read and validate all repository pages from the current buffer."
   (goto-char (point-min))
   (let ((pages
          (condition-case nil
-             (prog1 (json-parse-buffer :object-type 'alist :null-object nil
+             (prog1 (json-parse-buffer :object-type 'alist :null-object :null
                                        :false-object nil)
                (skip-chars-forward " \t\r\n")
                (unless (eobp)

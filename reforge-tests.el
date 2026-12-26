@@ -112,10 +112,19 @@
     (:equal "GitHub CLI returned an invalid repository list"
             (reforge-tests--error "[[{}]]" 0))
     (:equal "GitHub CLI returned an invalid repository list"
-            (reforge-tests--error "[[{\"full_name\":\" \\t \"}]]" 0))
-    (:equal "GitHub CLI returned an invalid repository list"
-            (reforge-tests--error "[[{\"full_name\":\"demo/alpha\\nextra\"}]]"
+            (reforge-tests--error "[[{\"full_name\":\" \\t \",\"private\":false}]]"
                                   0))
+    (:equal "GitHub CLI returned an invalid repository list"
+            (reforge-tests--error
+             "[[{\"full_name\":\"demo/alpha\\nextra\",\"private\":false}]]" 0))
+    (:equal "GitHub CLI returned an invalid repository list"
+            (reforge-tests--error "[[{\"full_name\":\"demo/alpha\"}]]" 0))
+    (:equal "GitHub CLI returned an invalid repository list"
+            (reforge-tests--error
+             "[[{\"full_name\":\"demo/alpha\",\"private\":null}]]" 0))
+    (:equal "GitHub CLI returned an invalid repository list"
+            (reforge-tests--error
+             "[[{\"full_name\":\"demo/alpha\",\"private\":\"false\"}]]" 0))
     (:equal "Install GitHub CLI (gh) to list repositories"
             (cl-letf (((symbol-function 'executable-find) #'ignore))
               (condition-case err
@@ -174,10 +183,11 @@
                (error "Missing URL was not reported"))
              (quit-window)
              (goto-char (point-min))
-             (reforge-tests--with-gh "[[]]" 1
-                                     (lambda ()
-                                       (ignore-error user-error
-                                         (revert-buffer))))
+             (unless (equal (condition-case err
+                                (reforge-tests--with-gh "[[]]" 1 #'revert-buffer)
+                              (user-error (cadr err)))
+                            "GitHub CLI failed: fixture stderr")
+               (error "Failed refresh did not report the GitHub CLI error"))
              (unless (equal (tabulated-list-get-id) "demo/alpha")
                (error "Failed refresh discarded the previous list"))
              (kill-buffer list-buffer)
